@@ -1,0 +1,711 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>הספרייה שלי</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="הספרייה שלי">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#f6f3ee">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<style>
+  :root {
+    --bg: #f6f3ee; --card: #fff; --ink: #1f1d1a; --muted: #6b665e;
+    --line: #e4ded4; --accent: #2f5d50; --yes: #1f7a4a; --yes-bg: #e5f4ea;
+    --no: #9a3b2f; --no-bg: #f8e8e5;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font: 17px/1.45 -apple-system, "Segoe UI", Arial, sans-serif;
+    padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+  }
+  header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 14px 16px 6px;
+  }
+  h1 { font-size: 22px; margin: 0; }
+  .count { color: var(--muted); font-size: 14px; }
+  .icon-btn {
+    border: 0; background: none; font-size: 24px; padding: 6px; cursor: pointer;
+  }
+  main { padding: 0 16px 40px; max-width: 640px; margin: 0 auto; }
+  .tabs { display: flex; gap: 8px; margin: 8px 0 14px; }
+  .tab {
+    flex: 1; padding: 10px; border: 1px solid var(--line); border-radius: 10px;
+    background: var(--card); font: inherit; font-size: 15px; cursor: pointer;
+  }
+  .tab.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .search { display: flex; gap: 8px; }
+  input[type=text], input[type=search] {
+    flex: 1; min-width: 0; font: inherit; padding: 12px 14px;
+    border: 1px solid var(--line); border-radius: 10px; background: var(--card);
+  }
+  button.primary, button.secondary {
+    font: inherit; padding: 12px 16px; border-radius: 10px; cursor: pointer;
+    border: 1px solid var(--accent);
+  }
+  button.primary { background: var(--accent); color: #fff; }
+  button.secondary { background: var(--card); color: var(--accent); }
+  button.small { padding: 7px 12px; font-size: 15px; }
+  button:disabled { opacity: .5; }
+  .hint { color: var(--muted); font-size: 14px; margin: 6px 2px 0; }
+  .verdict {
+    margin: 16px 0 8px; padding: 14px 16px; border-radius: 12px; font-weight: 600;
+  }
+  .verdict.yes { background: var(--yes-bg); color: var(--yes); }
+  .verdict.no { background: var(--no-bg); color: var(--no); }
+  .verdict small { display: block; font-weight: 400; color: var(--ink); margin-top: 2px; }
+  h2 { font-size: 15px; color: var(--muted); margin: 20px 2px 8px; font-weight: 600; }
+  .card {
+    display: flex; gap: 12px; background: var(--card); border: 1px solid var(--line);
+    border-radius: 12px; padding: 12px; margin-bottom: 8px; align-items: flex-start;
+  }
+  .card img, .card .noimg {
+    width: 48px; height: 70px; object-fit: cover; border-radius: 4px; flex: none;
+    background: #eee8de;
+  }
+  .card .body { flex: 1; min-width: 0; }
+  .card .title { font-weight: 600; }
+  .card .meta { color: var(--muted); font-size: 14px; }
+  .card .actions { flex: none; }
+  .badge { color: var(--yes); font-size: 14px; font-weight: 600; white-space: nowrap; }
+  .del { border: 0; background: none; color: var(--muted); font-size: 20px; cursor: pointer; }
+  .msg { color: var(--muted); padding: 12px 2px; }
+  .err { color: var(--no); padding: 12px 2px; }
+  .panel {
+    background: var(--card); border: 1px solid var(--line); border-radius: 12px;
+    padding: 14px; margin: 12px 0;
+  }
+  .panel label { display: block; font-size: 14px; color: var(--muted); margin: 10px 0 4px; }
+  .panel input { width: 100%; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+  .hidden { display: none !important; }
+  dialog {
+    border: 0; border-radius: 14px; padding: 18px; width: min(92vw, 480px);
+    background: var(--card); color: var(--ink);
+  }
+  dialog::backdrop { background: rgba(0,0,0,.35); }
+  dialog h3 { margin: 0 0 6px; }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>הספרייה שלי</h1>
+    <div class="count" id="count"></div>
+  </div>
+  <button class="icon-btn" id="openSettings" aria-label="הגדרות">⚙️</button>
+</header>
+
+<main>
+  <div class="tabs">
+    <button class="tab active" data-tab="search">חיפוש</button>
+    <button class="tab" data-tab="list">הרשימה שלי</button>
+  </div>
+
+  <!-- Search tab -->
+  <section id="tab-search">
+    <form class="search" id="searchForm">
+      <input type="search" id="q" placeholder="ISBN או שם ספר" autocomplete="off">
+      <button class="primary" type="submit">חפש</button>
+    </form>
+    <div class="hint">אפשר להקליד מספר ISBN (מהגב של הספר) או חלק משם הספר.</div>
+    <div id="results"></div>
+  </section>
+
+  <!-- List tab -->
+  <section id="tab-list" class="hidden">
+    <input type="search" id="listFilter" placeholder="סינון לפי שם או סופר" autocomplete="off" style="width:100%">
+    <div id="list" style="margin-top:12px"></div>
+  </section>
+</main>
+
+<!-- Settings -->
+<dialog id="settings">
+  <h3>הגדרות</h3>
+  <label for="apiKey" style="font-size:14px;color:var(--muted)">מפתח API של הספרייה הלאומית</label>
+  <input type="text" id="apiKey" dir="ltr" autocomplete="off" style="width:100%;margin-top:4px">
+  <div class="hint">המפתח נשמר רק במכשיר הזה.</div>
+  <div class="row">
+    <button class="primary small" id="saveKey">שמור</button>
+  </div>
+  <h3 style="margin-top:20px">גיבוי אוטומטי ל-Google Sheets</h3>
+  <div class="hint">כל שינוי ברשימה נשמר גם בגיליון שלך בגוגל.</div>
+  <label for="bkUrl" style="font-size:14px;color:var(--muted);display:block;margin-top:10px">כתובת הגיבוי (מסתיימת ב-exec/)</label>
+  <input type="text" id="bkUrl" dir="ltr" autocomplete="off" style="width:100%;margin-top:4px">
+  <label for="bkSecret" style="font-size:14px;color:var(--muted);display:block;margin-top:10px">סיסמת הגיבוי</label>
+  <input type="text" id="bkSecret" dir="ltr" autocomplete="off" style="width:100%;margin-top:4px">
+  <div class="hint" id="bkStatus"></div>
+  <div class="row">
+    <button class="primary small" id="bkConnect">שמור וחבר</button>
+    <button class="secondary small" id="bkNow">גבה עכשיו</button>
+    <button class="secondary small" id="bkRestore">שחזר מהגיבוי</button>
+  </div>
+  <h3 style="margin-top:20px">קובץ</h3>
+  <div class="row">
+    <button class="secondary small" id="exportCsv">ייצוא לקובץ</button>
+    <button class="secondary small" id="importBtn">ייבוא מקובץ</button>
+    <input type="file" id="importFile" accept=".csv,text/csv" class="hidden">
+  </div>
+  <div class="row" style="justify-content:flex-end;margin-top:20px">
+    <button class="secondary small" id="closeSettings">סגור</button>
+  </div>
+</dialog>
+
+<!-- Manual add -->
+<dialog id="manual">
+  <h3>הוספה ידנית</h3>
+  <form id="manualForm" method="dialog">
+    <div class="panel" style="border:0;padding:0;margin:0">
+      <label for="mTitle">שם הספר</label>
+      <input type="text" id="mTitle" required>
+      <label for="mAuthor">סופר (לא חובה)</label>
+      <input type="text" id="mAuthor">
+      <label for="mIsbn">ISBN (לא חובה)</label>
+      <input type="text" id="mIsbn" dir="ltr" inputmode="numeric">
+    </div>
+    <div class="row" style="justify-content:flex-end">
+      <button class="secondary small" type="button" id="manualCancel">ביטול</button>
+      <button class="primary small" type="submit">הוסף</button>
+    </div>
+  </form>
+</dialog>
+
+<script>
+// ---------- Storage ----------
+const STORE = 'mylib.books.v1';
+const KEYSTORE = 'mylib.apikey';
+let books = JSON.parse(localStorage.getItem(STORE) || '[]');
+const saveLocal = () => { localStorage.setItem(STORE, JSON.stringify(books)); renderCount(); };
+// Every change: save on the phone, then back up to Google Sheets shortly after.
+const save = () => { saveLocal(); markDirty(); };
+
+// ---------- Backup to Google Sheets ----------
+const BK_URL = 'mylib.backup.url', BK_SECRET = 'mylib.backup.secret', BK_STATE = 'mylib.backup.state';
+let bkState = JSON.parse(localStorage.getItem(BK_STATE) || '{}');   // { dirty, lastOk, error }
+const setBk = patch => { bkState = { ...bkState, ...patch }; localStorage.setItem(BK_STATE, JSON.stringify(bkState)); renderCount(); renderBkStatus(); };
+const bkConfigured = () => !!(localStorage.getItem(BK_URL) && localStorage.getItem(BK_SECRET));
+
+async function backupCall(payload) {
+  const url = localStorage.getItem(BK_URL), secret = localStorage.getItem(BK_SECRET);
+  if (!url || !secret) throw new Error('NOT_CONFIGURED');
+  // text/plain keeps this a "simple" request, which Google Apps Script accepts from a web page.
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify({ ...payload, secret }),
+  });
+  let data;
+  try { data = await res.json(); } catch { throw new Error('BAD_RESPONSE'); }
+  if (!data.ok) { const err = new Error(data.error || 'ERROR'); err.data = data; throw err; }
+  return data;
+}
+
+let bkTimer = null, bkRunning = false;
+function markDirty() {
+  setBk({ dirty: true });
+  clearTimeout(bkTimer);
+  bkTimer = setTimeout(runBackup, 1500);
+}
+async function runBackup(force = false) {
+  if (!bkConfigured() || bkRunning) return;
+  if (!bkState.dirty && !force) return;
+  bkRunning = true;
+  const snapshot = JSON.stringify(books);
+  try {
+    await backupCall({ action: 'save', books });
+    // Only clear "dirty" if nothing changed while we were sending.
+    setBk({ dirty: JSON.stringify(books) !== snapshot, lastOk: new Date().toISOString(), error: '' });
+  } catch (e) {
+    setBk({ error: e.message, remoteCount: e.data && e.data.remoteCount });
+  } finally {
+    bkRunning = false;
+    if (bkState.dirty && !bkState.error) markDirty();
+  }
+}
+function restoreFrom(remote) {
+  books = remote.map(b => ({
+    ...b,
+    id: b.id || Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+    isbnKey: isbnKey(b.isbn),
+    added: b.added || new Date().toISOString(),
+  }));
+  saveLocal();
+  setBk({ dirty: false, error: '', lastOk: new Date().toISOString() });
+}
+function bkErrorText(code) {
+  return ({
+    NOT_CONFIGURED: 'הגיבוי לא מוגדר.',
+    BAD_SECRET: 'הסיסמה לא תואמת לסיסמה שבסקריפט.',
+    SECRET_NOT_SET: 'צריך לשנות את הסיסמה בסקריפט (CHANGE-ME) ולפרוס מחדש.',
+    REFUSE_EMPTY: `בגיבוי יש ${bkState.remoteCount || ''} ספרים והרשימה כאן ריקה. לחץ "שחזר מהגיבוי".`,
+    BAD_RESPONSE: 'הכתובת לא החזירה תשובה תקינה. בדוק את הכתובת ושההרשאה היא Anyone.',
+    'Failed to fetch': 'אין חיבור. הגיבוי יישלח כשיחזור האינטרנט.',
+    'Load failed': 'אין חיבור. הגיבוי יישלח כשיחזור האינטרנט.',
+  })[code] || 'שגיאה בגיבוי (' + code + ').';
+}
+function fmtTime(iso) {
+  return new Date(iso).toLocaleString('he-IL', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' });
+}
+function renderBkStatus() {
+  const el = document.querySelector('#bkStatus');
+  if (!el) return;
+  if (!bkConfigured()) { el.textContent = 'לא מחובר.'; return; }
+  if (bkState.error) { el.textContent = '⚠️ ' + bkErrorText(bkState.error); return; }
+  if (bkState.dirty) { el.textContent = '⏳ ממתין לגיבוי…'; return; }
+  el.textContent = bkState.lastOk ? '☁️ גובה לאחרונה: ' + fmtTime(bkState.lastOk) : 'מחובר.';
+}
+// Retry when the app comes back to the screen or the connection returns.
+window.addEventListener('online', () => runBackup());
+document.addEventListener('visibilitychange', () => { if (!document.hidden) runBackup(); });
+const getKey = () => localStorage.getItem(KEYSTORE) || '';
+
+// ---------- ISBN helpers ----------
+const normIsbn = s => (s || '').toUpperCase().replace(/[^0-9X]/g, '');
+function isbn10to13(i) {
+  const b = '978' + i.slice(0, 9);
+  let s = 0;
+  for (let k = 0; k < 12; k++) s += (+b[k]) * (k % 2 ? 3 : 1);
+  return b + ((10 - s % 10) % 10);
+}
+function isbn13to10(i) {
+  if (!i.startsWith('978')) return null;
+  const b = i.slice(3, 12);
+  let s = 0;
+  for (let k = 0; k < 9; k++) s += (10 - k) * (+b[k]);
+  const c = (11 - s % 11) % 11;
+  return b + (c === 10 ? 'X' : c);
+}
+// Both forms of an ISBN: the library only finds the form it stored.
+function isbnVariants(raw) {
+  const n = normIsbn(raw);
+  if (n.length === 10) return [n, isbn10to13(n)];
+  if (n.length === 13) { const t = isbn13to10(n); return t ? [n, t] : [n]; }
+  return [];
+}
+// One canonical form for comparing ISBNs in the list.
+function isbnKey(raw) {
+  const n = normIsbn(raw);
+  if (n.length === 10) return isbn10to13(n);
+  if (n.length === 13) return n;
+  return '';
+}
+const looksLikeIsbn = s => /^[\d\s-]+[xX]?$/.test(s.trim()) && [10, 13].includes(normIsbn(s).length);
+
+// ---------- Title matching ----------
+const normText = s => (s || '')
+  .replace(/[֑-ׇ]/g, '')          // Hebrew vowel marks
+  .replace(/["'`׳״“”‘’.,:;!?()\[\]\/\\-]/g, ' ')
+  .replace(/\s+/g, ' ').trim().toLowerCase();
+function matchesText(book, q) {
+  const words = normText(q).split(' ').filter(Boolean);
+  const hay = normText(book.title + ' ' + (book.author || ''));
+  return words.every(w => hay.includes(w));
+}
+
+// ---------- National Library API ----------
+const DC = 'http://purl.org/dc/elements/1.1/';
+const vals = (r, k) => (r[DC + k] || []).map(x => x['@value']).filter(Boolean);
+const ROLES = /\s+(מחבר|מחברת|מאייר|מאיירת|עורך|עורכת|מתרגם|מתרגמת|מלחין|author|editor|illustrator|translator)\s*$/i;
+function cleanName(s) {
+  let n = (s || '').split('$$')[0].trim();
+  while (ROLES.test(n)) n = n.replace(ROLES, '');           // "חבקין, טל מחבר" -> "חבקין, טל"
+  return n.replace(/,?\s*\(?\d{4}-(\d{4})?\)?\.?\s*$/, '').replace(/[,.\s]+$/, '').trim();
+}
+
+function parseRecord(r) {
+  const full = vals(r, 'title')[0] || '';
+  const [t, resp] = full.split(' / ');
+  const author = cleanName(vals(r, 'creator')[0]) ||
+                 (resp || '').split(/[;]/)[0].replace(/\.$/, '').trim() ||
+                 cleanName(vals(r, 'contributor')[0]);
+  const date = vals(r, 'date')[0];
+  return {
+    nliId: vals(r, 'recordid')[0] || r['@id'],
+    title: (t || full).replace(/[\s.:/;]+$/, ''),
+    author,
+    year: date ? date.slice(0, 4) : (vals(r, 'non_standard_date')[0] || '').replace(/[\[\]]/g, ''),
+    publisher: (vals(r, 'publisher')[0] || '').split('$$')[0].replace(/:?\s*BOOK\s*(?=:)/, ' ').replace(/\s+/g, ' ').trim(),
+    isbns: vals(r, 'isbn'),
+    thumb: vals(r, 'thumbnail')[0] || '',
+    // Page count and e-book flag help tell editions apart.
+    pages: ((vals(r, 'format')[0] || '').match(/(\d+)\s*(עמודים|עמ'|pages|p\.)/) || [])[1] || '',
+    ebook: vals(r, 'type').includes('ebook'),
+  };
+}
+
+async function nliSearch(query) {
+  const key = getKey();
+  if (!key) throw new Error('NO_KEY');
+  const p = new URLSearchParams({
+    api_key: key, query, output_format: 'json', material_type: 'book', bulkSize: '25',
+  });
+  const res = await fetch('https://api.nli.org.il/openlibrary/search?' + p);
+  if (res.status === 403) throw new Error('BAD_KEY');
+  if (!res.ok) throw new Error('HTTP ' + res.status);
+  const data = await res.json();
+  if (!Array.isArray(data)) return [];
+  // Keep printed books and e-books only (no photos, dissertations, etc.).
+  return data.filter(r => vals(r, 'type').some(t => t === 'book' || t === 'ebook')).map(parseRecord);
+}
+
+async function searchByIsbn(raw) {
+  const seen = new Map();
+  for (const v of isbnVariants(raw)) {
+    for (const b of await nliSearch('any,contains,' + v)) {
+      // "contains" may match other fields; keep records whose ISBN really matches.
+      if (b.isbns.some(i => isbnKey(i) === isbnKey(raw)) && !seen.has(b.nliId)) seen.set(b.nliId, b);
+    }
+  }
+  return [...seen.values()];
+}
+
+async function searchByTitle(q) {
+  // A comma breaks the API's query syntax.
+  const clean = q.replace(/[,]/g, ' ').replace(/\s+/g, ' ').trim();
+  // "title" only matches the exact phrase, so "התיישנות טל חבקין" finds nothing.
+  // "any" matches each word anywhere in the record (title, author, ...).
+  return nliSearch('any,contains,' + clean);
+}
+
+// ---------- Open Library (English books; no key needed) ----------
+async function olFetch(url) {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error('HTTP ' + res.status);
+  return res.json();
+}
+
+// Exact edition by ISBN.
+async function olSearchByIsbn(raw) {
+  const keys = isbnVariants(raw).map(v => 'ISBN:' + v).join(',');
+  const data = await olFetch(`https://openlibrary.org/api/books?bibkeys=${keys}&format=json&jscmd=data`);
+  const seen = new Map();
+  for (const v of Object.values(data)) {
+    const id = 'ol:' + (v.key || v.url);
+    if (seen.has(id)) continue;
+    const ids = v.identifiers || {};
+    seen.set(id, {
+      nliId: id,
+      title: v.subtitle ? `${v.title}: ${v.subtitle}` : v.title,
+      author: (v.authors || []).map(a => a.name).join(', '),
+      year: (String(v.publish_date || '').match(/\d{4}/) || [''])[0],
+      publisher: (v.publishers || []).map(p => p.name).join(', '),
+      isbns: [...(ids.isbn_13 || []), ...(ids.isbn_10 || [])],
+      thumb: v.cover ? (v.cover.medium || v.cover.small || '') : '',
+      pages: v.number_of_pages ? String(v.number_of_pages) : '',
+    });
+  }
+  return [...seen.values()];
+}
+
+// By title/author. A result here is a whole work (every edition and translation),
+// so it carries no ISBN: we can't know which edition is on the shelf.
+async function olSearchByTitle(q) {
+  const p = new URLSearchParams({
+    q, limit: '15',
+    fields: 'key,title,subtitle,author_name,first_publish_year,cover_i',
+  });
+  const data = await olFetch('https://openlibrary.org/search.json?' + p);
+  return (data.docs || []).map(d => ({
+    nliId: 'ol:' + d.key,
+    title: d.subtitle ? `${d.title}: ${d.subtitle}` : d.title,
+    author: (d.author_name || []).slice(0, 3).join(', '),
+    year: d.first_publish_year ? String(d.first_publish_year) : '',
+    publisher: '',
+    isbns: [],
+    thumb: d.cover_i ? `https://covers.openlibrary.org/b/id/${d.cover_i}-M.jpg` : '',
+    pages: '',
+  }));
+}
+
+// ---------- List helpers ----------
+function findInList(nliBook) {
+  const keys = nliBook.isbns.map(isbnKey).filter(Boolean);
+  return books.find(b => (b.nliId && b.nliId === nliBook.nliId) || (b.isbnKey && keys.includes(b.isbnKey)));
+}
+function addBook(b) {
+  const isbn = b.isbn || (b.isbns && b.isbns[0]) || '';
+  books.unshift({
+    id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+    title: b.title, author: b.author || '', year: b.year || '', publisher: b.publisher || '',
+    isbn, isbnKey: isbnKey(isbn), nliId: b.nliId || '', thumb: b.thumb || '',
+    pages: b.pages || '', ebook: !!b.ebook,
+    added: new Date().toISOString(),
+  });
+  save();
+}
+
+// ---------- Rendering ----------
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+function renderCount() {
+  const n = books.length === 1 ? 'ספר אחד ברשימה' : books.length ? `${books.length} ספרים ברשימה` : 'הרשימה ריקה';
+  const bk = !bkConfigured() ? (books.length ? ' · ⚠️ אין גיבוי' : '')
+    : bkState.error ? ' · ⚠️ בעיה בגיבוי'
+    : bkState.dirty ? ' · ⏳ מגבה…'
+    : bkState.lastOk ? ' · ☁️ מגובה' : '';
+  $('#count').textContent = n + bk;
+}
+
+function cardHtml(b, action) {
+  const meta = [b.author, [b.publisher, b.year].filter(Boolean).join(' · '),
+    [b.pages && `${b.pages} עמודים`, b.ebook && 'ספר דיגיטלי'].filter(Boolean).join(' · ')].filter(Boolean);
+  const img = b.thumb ? `<img src="${esc(b.thumb)}" alt="" loading="lazy" onerror="this.outerHTML='<div class=noimg></div>'">` : '<div class="noimg"></div>';
+  const isbn = b.isbn || (b.isbns && b.isbns[0]);
+  return `<div class="card">${img}<div class="body">
+    <div class="title">${esc(b.title)}</div>
+    ${meta.map(m => `<div class="meta">${esc(m)}</div>`).join('')}
+    ${isbn ? `<div class="meta" dir="ltr" style="text-align:right">ISBN ${esc(isbn)}</div>` : ''}
+  </div><div class="actions">${action}</div></div>`;
+}
+
+// Results from all sources on screen; "הוסף" buttons point into this array.
+let lastResults = [];
+function resultCards(list) {
+  return list.map(b => {
+    const i = lastResults.push(b) - 1;
+    return cardHtml(b, findInList(b)
+      ? '<span class="badge">ברשימה ✓</span>'
+      : `<button class="primary small" data-add="${i}">הוסף</button>`);
+  }).join('');
+}
+
+// One results section per source. Returns '' when the section should be hidden.
+function sectionHtml(heading, settled, emptyMsg, { show = true, errFn = e => 'שגיאה בחיפוש (' + e.message + ').' } = {}) {
+  if (settled.status === 'rejected') return `<h2>${heading}</h2><div class="err">${esc(errFn(settled.reason))}</div>`;
+  if (!settled.value.length) return show ? `<h2>${heading}</h2><div class="msg">${emptyMsg}</div>` : '';
+  return `<h2>${heading}</h2>` + resultCards(settled.value);
+}
+
+const hasLatin = s => /[A-Za-z]/.test(s);
+const found = s => s.status === 'fulfilled' && s.value.length > 0;
+
+function manualLink(q) {
+  return `<div class="row"><button class="secondary small" data-manual="${esc(q)}">לא מצאת? הוספה ידנית</button></div>`;
+}
+
+function errorText(e) {
+  if (e.message === 'NO_KEY') return 'צריך להכניס מפתח API בהגדרות (⚙️).';
+  if (e.message === 'BAD_KEY') return 'הספרייה הלאומית דחתה את המפתח. בדוק אותו בהגדרות (⚙️).';
+  if (e instanceof TypeError) return 'אין חיבור לספרייה הלאומית. בדוק את האינטרנט.';
+  return 'שגיאה בחיפוש בספרייה הלאומית (' + e.message + ').';
+}
+
+async function runSearch(q) {
+  const out = $('#results');
+  q = q.trim();
+  if (!q) { out.innerHTML = ''; return; }
+
+  if (looksLikeIsbn(q)) {
+    const k = isbnKey(q);
+    const mine = books.find(b => b.isbnKey === k);
+    let html = mine
+      ? `<div class="verdict yes">✅ כבר יש לך את הספר הזה<small>${esc(mine.title)}${mine.author ? ' · ' + esc(mine.author) : ''}</small></div>`
+      : `<div class="verdict no">❌ הספר לא ברשימה שלך</div>`;
+    out.innerHTML = html + '<div class="msg">מחפש…</div>';
+    const [nli, ol] = await Promise.allSettled([searchByIsbn(q), olSearchByIsbn(q)]);
+    lastResults = [];
+    html += sectionHtml('בספרייה הלאומית', nli, 'לא נמצא ספר עם המספר הזה.', { errFn: errorText });
+    // Open Library only when it adds something: hidden if it found nothing.
+    html += sectionHtml('ב-Open Library (ספרים באנגלית)', ol, '', { show: false, errFn: () => 'Open Library לא זמין כרגע.' });
+    out.innerHTML = html + manualLink(q);
+    return;
+  }
+
+  // Title search: first the user's own list, then both catalogs.
+  const mine = books.filter(b => matchesText(b, q));
+  let html = mine.length
+    ? `<div class="verdict yes">✅ ${mine.length === 1 ? 'יש לך ספר אחד בשם הזה' : `יש לך ${mine.length} ספרים בשם הזה`}</div>` + mine.map(b => cardHtml(b, '')).join('')
+    : `<div class="verdict no">❌ אין ברשימה שלך ספר בשם הזה</div>`;
+  out.innerHTML = html + '<div class="msg">מחפש…</div>';
+  const [nli, ol] = await Promise.allSettled([searchByTitle(q), olSearchByTitle(q)]);
+  lastResults = [];
+  // English query: Open Library first. Hebrew query: the National Library first,
+  // and Open Library only if the National Library found nothing.
+  const nliSec = sectionHtml('בספרייה הלאומית', nli, 'לא נמצאו ספרים בשם הזה.', { errFn: errorText });
+  const olSec = sectionHtml('ב-Open Library (ספרים באנגלית)', ol, 'לא נמצאו ספרים בשם הזה.',
+    { show: hasLatin(q), errFn: () => 'Open Library לא זמין כרגע.' });
+  html += hasLatin(q) ? olSec + nliSec : nliSec + (found(nli) ? '' : olSec);
+  out.innerHTML = html + manualLink(q);
+}
+
+function renderList() {
+  const f = $('#listFilter').value;
+  const shown = f.trim() ? books.filter(b => matchesText(b, f)) : books;
+  $('#list').innerHTML = shown.length
+    ? shown.map(b => cardHtml(b, `<button class="del" data-del="${b.id}" aria-label="מחק">🗑</button>`)).join('')
+    : `<div class="msg">${books.length ? 'אין התאמות.' : 'עוד לא הוספת ספרים. חפש ספר בלשונית "חיפוש" והוסף אותו.'}</div>`;
+}
+
+// ---------- CSV ----------
+function toCsv() {
+  const cols = ['isbn', 'title', 'author', 'publisher', 'year', 'added'];
+  const q = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
+  return '﻿' + [cols.join(','), ...books.map(b => cols.map(c => q(b[c])).join(','))].join('\r\n');
+}
+function parseCsv(text) {
+  const rows = []; let row = [], cell = '', inQ = false;
+  text = text.replace(/^﻿/, '');
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (inQ) {
+      if (ch === '"' && text[i + 1] === '"') { cell += '"'; i++; }
+      else if (ch === '"') inQ = false;
+      else cell += ch;
+    } else if (ch === '"') inQ = true;
+    else if (ch === ',') { row.push(cell); cell = ''; }
+    else if (ch === '\n' || ch === '\r') {
+      if (ch === '\r' && text[i + 1] === '\n') i++;
+      row.push(cell); rows.push(row); row = []; cell = '';
+    } else cell += ch;
+  }
+  if (cell || row.length) { row.push(cell); rows.push(row); }
+  return rows.filter(r => r.some(c => c.trim()));
+}
+function importCsv(text) {
+  const rows = parseCsv(text);
+  if (!rows.length) return 0;
+  const head = rows[0].map(h => h.trim().toLowerCase());
+  const idx = names => head.findIndex(h => names.includes(h));
+  let iI = idx(['isbn']), iT = idx(['title', 'שם', 'שם הספר', 'כותר']),
+      iA = idx(['author', 'סופר', 'מחבר']), iP = idx(['publisher', 'הוצאה']), iY = idx(['year', 'שנה']);
+  let data = rows.slice(1);
+  if (iI < 0 && iT < 0) { data = rows; iI = 0; } // no header: a plain list of ISBNs
+  let added = 0;
+  for (const r of data) {
+    const isbn = iI >= 0 ? (r[iI] || '').trim() : '';
+    const title = iT >= 0 ? (r[iT] || '').trim() : '';
+    if (!isbn && !title) continue;
+    const k = isbnKey(isbn);
+    if (k && books.some(b => b.isbnKey === k)) continue;
+    if (!k && title && books.some(b => normText(b.title) === normText(title))) continue;
+    addBook({ isbn, title: title || '(ללא שם)', author: iA >= 0 ? r[iA] : '',
+              publisher: iP >= 0 ? r[iP] : '', year: iY >= 0 ? r[iY] : '' });
+    added++;
+  }
+  return added;
+}
+
+// ---------- Events ----------
+document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () => {
+  document.querySelectorAll('.tab').forEach(x => x.classList.toggle('active', x === t));
+  $('#tab-search').classList.toggle('hidden', t.dataset.tab !== 'search');
+  $('#tab-list').classList.toggle('hidden', t.dataset.tab !== 'list');
+  if (t.dataset.tab === 'list') renderList();
+}));
+
+$('#searchForm').addEventListener('submit', e => {
+  e.preventDefault();
+  $('#q').blur();
+  runSearch($('#q').value);
+});
+
+$('#results').addEventListener('click', e => {
+  const add = e.target.closest('[data-add]');
+  if (add) {
+    addBook(lastResults[+add.dataset.add]);
+    add.outerHTML = '<span class="badge">נוסף ✓</span>';
+    return;
+  }
+  const man = e.target.closest('[data-manual]');
+  if (man) {
+    const q = man.dataset.manual;
+    $('#manualForm').reset();
+    if (looksLikeIsbn(q)) $('#mIsbn').value = q; else $('#mTitle').value = q;
+    $('#manual').showModal();
+  }
+});
+
+$('#manualForm').addEventListener('submit', () => {
+  addBook({ title: $('#mTitle').value.trim(), author: $('#mAuthor').value.trim(), isbn: $('#mIsbn').value.trim() });
+  runSearch($('#q').value);
+});
+$('#manualCancel').addEventListener('click', () => $('#manual').close());
+
+$('#listFilter').addEventListener('input', renderList);
+$('#list').addEventListener('click', e => {
+  const d = e.target.closest('[data-del]');
+  if (!d) return;
+  const b = books.find(x => x.id === d.dataset.del);
+  if (b && confirm(`למחוק את "${b.title}" מהרשימה?`)) {
+    books = books.filter(x => x !== b); save(); renderList();
+  }
+});
+
+$('#openSettings').addEventListener('click', () => {
+  $('#apiKey').value = getKey();
+  $('#bkUrl').value = localStorage.getItem(BK_URL) || '';
+  $('#bkSecret').value = localStorage.getItem(BK_SECRET) || '';
+  renderBkStatus();
+  $('#settings').showModal();
+});
+$('#bkConnect').addEventListener('click', async () => {
+  const url = $('#bkUrl').value.trim(), secret = $('#bkSecret').value.trim();
+  if (!/^https:\/\/script\.google(usercontent)?\.com\/.+/.test(url)) { $('#bkStatus').textContent = '⚠️ הכתובת צריכה להתחיל ב-https://script.google.com/'; return; }
+  if (!secret) { $('#bkStatus').textContent = '⚠️ חסרה סיסמה.'; return; }
+  localStorage.setItem(BK_URL, url);
+  localStorage.setItem(BK_SECRET, secret);
+  $('#bkStatus').textContent = 'מתחבר…';
+  try {
+    const { books: remote } = await backupCall({ action: 'load' });
+    if (remote.length && !books.length) {
+      restoreFrom(remote);
+      alert(`מחובר. שוחזרו ${remote.length} ספרים מהגיבוי.`);
+    } else if (remote.length && books.length) {
+      // Both sides have books: let the user choose which list wins.
+      if (confirm(`בגיבוי יש ${remote.length} ספרים, ובטלפון ${books.length}.\n\nאישור = לקחת את הרשימה מהגיבוי\nביטול = לשמור את הרשימה מהטלפון ולגבות אותה`)) restoreFrom(remote);
+      else { setBk({ dirty: true, error: '' }); await runBackup(); }
+    } else {
+      setBk({ dirty: true, error: '' });
+      await runBackup();
+    }
+  } catch (e) {
+    setBk({ error: e.message });
+  }
+  renderBkStatus();
+});
+$('#bkNow').addEventListener('click', () => { setBk({ error: '' }); runBackup(true); });
+$('#bkRestore').addEventListener('click', async () => {
+  try {
+    const { books: remote } = await backupCall({ action: 'load' });
+    if (confirm(`להחליף את הרשימה בטלפון (${books.length} ספרים) ברשימה מהגיבוי (${remote.length} ספרים)?`)) {
+      restoreFrom(remote);
+      renderList();
+    }
+  } catch (e) {
+    setBk({ error: e.message });
+  }
+});
+$('#closeSettings').addEventListener('click', () => $('#settings').close());
+$('#saveKey').addEventListener('click', () => {
+  localStorage.setItem(KEYSTORE, $('#apiKey').value.trim());
+  $('#settings').close();
+});
+$('#exportCsv').addEventListener('click', () => {
+  const blob = new Blob([toCsv()], { type: 'text/csv;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'my-books-' + new Date().toISOString().slice(0, 10) + '.csv';
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+});
+$('#importBtn').addEventListener('click', () => $('#importFile').click());
+$('#importFile').addEventListener('change', async e => {
+  const f = e.target.files[0];
+  if (!f) return;
+  const n = importCsv(await f.text());
+  alert(`נוספו ${n} ספרים.`);
+  e.target.value = '';
+});
+
+renderCount();
+runBackup();   // send anything that didn't get backed up last time
+if (!getKey()) $('#openSettings').click();
+</script>
+</body>
+</html>
